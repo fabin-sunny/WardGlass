@@ -1,0 +1,16 @@
+{
+  "name": "wardglass-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev:web": "npx pnpm --filter web dev",
+    "build:web": "npx pnpm --filter web build",
+    "start:web": "npx pnpm --filter web start",
+    "lint:web": "npx pnpm --filter web lint",
+    "dev:api": "cd apps/api && ( [ -d .venv ] || python3 -m venv .venv ) && .venv/bin/pip install -r requirements.txt && .venv/bin/uvicorn wardglass_api.main:app --reload",
+    "dev": "concurrently \"npm run dev:web\" \"npm run dev:api\""
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
