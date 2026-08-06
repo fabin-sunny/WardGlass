@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Optional, List
 from sqlalchemy import String, Boolean, DateTime, Integer, Float, ForeignKey, JSON
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.sql import func
 
 class Base(DeclarativeBase):
@@ -34,6 +34,7 @@ class Scan(Base):
     repo_id: Mapped[int] = mapped_column(ForeignKey("repos.id"))
     triggered_by_user_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"), nullable=True)
     status: Mapped[str] = mapped_column(String, default="queued") # queued, running, completed, failed
+    scan_type: Mapped[str] = mapped_column(String, default="quick") # quick, deep
     include_dependency_scan: Mapped[bool] = mapped_column(Boolean, default=False)
     detected_stack: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
     commit_sha: Mapped[Optional[str]] = mapped_column(String, nullable=True)
@@ -58,6 +59,7 @@ class Finding(Base):
     explanation_technical: Mapped[Optional[str]] = mapped_column(String, nullable=True)
     explanation_beginner: Mapped[Optional[str]] = mapped_column(String, nullable=True)
     suggested_fix_diff: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    context: Mapped[Optional[str]] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 class Report(Base):

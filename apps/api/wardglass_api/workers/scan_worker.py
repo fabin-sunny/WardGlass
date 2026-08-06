@@ -1,14 +1,14 @@
 import asyncio
 import logging
 from typing import Dict, Any
-from arq import Worker
+
 from arq.connections import RedisSettings
 from wardglass_api.config import settings
 from wardglass_api.pipeline.pipeline import run_scan_pipeline
 
 logger = logging.getLogger(__name__)
 
-async def run_scan(ctx: Dict[str, Any], scan_id: str, repo_url: str):
+async def run_scan(_ctx: Dict[str, Any], scan_id: str, repo_url: str):
     """
     ARQ task to run the static analysis pipeline in the background.
     """
