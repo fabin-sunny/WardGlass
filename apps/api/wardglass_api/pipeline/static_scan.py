@@ -23,17 +23,13 @@ class StaticScanner:
             # We run semgrep via the virtual environment's bin folder directly
             semgrep_path = Path(sys.executable).parent / "semgrep"
             
-            # Use comprehensive security rules for deep scans
-            config_args = []
-            if self.scan_type == "deep":
-                config_args = [
-                    "--config", "p/security-audit",
-                    "--config", "p/secrets",
-                    "--config", "p/default",
-                    "--config", "p/owasp-top-ten"
-                ]
-            else:
-                config_args = ["--config", "auto"]
+            # Use comprehensive security rules for both scans (Quick Scan will rely on this)
+            config_args = [
+                "--config", "p/security-audit",
+                "--config", "p/secrets",
+                "--config", "p/default",
+                "--config", "p/owasp-top-ten"
+            ]
             
             cmd = [str(semgrep_path), "scan"] + config_args + [
                 "--metrics=off", 
@@ -119,7 +115,7 @@ class StaticScanner:
                 return []
                 
             process = await asyncio.create_subprocess_exec(
-                str(trivy_path), "fs", "--format", "json", "--scanners", "vuln", "-q", ".",
+                str(trivy_path), "fs", "--format", "json", "--scanners", "vuln,config", "-q", ".",
                 cwd=str(self.repo_path),
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE
@@ -136,14 +132,25 @@ class StaticScanner:
                 return []
                 
             grouped_by_target = {}
+            misconfigs_by_target = {}
             for result in results.get("Results", []):
                 target = result.get("Target", "unknown")
                 if target not in grouped_by_target:
                     grouped_by_target[target] = []
+                if target not in misconfigs_by_target:
+                    misconfigs_by_target[target] = []
+                    
                 for vuln in result.get("Vulnerabilities", []):
                     grouped_by_target[target].append(vuln)
                     
+                for misconfig in result.get("Misconfigurations", []):
+                    # Only grab failing checks
+                    if misconfig.get("Status") == "FAIL":
+                        misconfigs_by_target[target].append(misconfig)
+                    
             findings = []
+            
+            # Process Dependencies
             for target, vulns in grouped_by_target.items():
                 if not vulns: continue
                 
@@ -182,15 +189,126 @@ class StaticScanner:
                     "snippet": f"Target File: {target}\nTotal Vulnerabilities: {len(vulns)}\n\nAffected Packages:\n{summary_text}"
                 })
                 
+            # Process Misconfigurations (IaC)
+            for target, misconfigs in misconfigs_by_target.items():
+                if not misconfigs: continue
+                
+                for misconfig in misconfigs:
+                    findings.append({
+                        "tool": "trivy-config",
+                        "rule_id": misconfig.get("ID", "trivy-misconfig"),
+                        "file_path": target,
+                        "line_start": 1,
+                        "line_end": 1,
+                        "severity": misconfig.get("Severity", "MEDIUM"),
+                        "message": misconfig.get("Title", "Configuration issue"),
+                        "snippet": misconfig.get("Description", "") + "\nFix: " + misconfig.get("Resolution", "")
+                    })
+                
             return findings
             
         except Exception as e:
             logger.error(f"Error running Trivy: {str(e)}")
             return []
 
+    async def run_bandit(self) -> List[Dict[str, Any]]:
+        """
+        Runs Bandit to find Python-specific security issues (SAST).
+        """
+        try:
+            bandit_path = Path(sys.executable).parent / "bandit"
+            if not bandit_path.exists():
+                logger.warning("Bandit is not installed in the environment.")
+                return []
+                
+            process = await asyncio.create_subprocess_exec(
+                str(bandit_path), "-r", ".", "-f", "json", "-lll", "-iii", "-q", "-x", "venv,.venv,node_modules,tests,env,.env",
+                cwd=str(self.repo_path),
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
+            )
+            stdout, stderr = await process.communicate()
+            
+            # Bandit returns 1 if issues are found, 0 if clean, 2 on error
+            if not stdout:
+                return []
+                
+            try:
+                results = json.loads(stdout.decode())
+            except json.JSONDecodeError:
+                return []
+                
+            findings = []
+            for issue in results.get("results", []):
+                file_path = issue.get("filename", "")
+                # Clean up absolute paths
+                if str(self.repo_path) in file_path:
+                    file_path = file_path.replace(str(self.repo_path) + "/", "")
+                    
+                findings.append({
+                    "tool": "bandit",
+                    "rule_id": issue.get("test_id", "bandit-rule"),
+                    "file_path": file_path,
+                    "line_start": issue.get("line_number"),
+                    "line_end": issue.get("line_number"),
+                    "severity": issue.get("issue_severity", "MEDIUM"),
+                    "message": issue.get("issue_text", ""),
+                    "snippet": issue.get("code", "")
+                })
+            return findings
+        except Exception as e:
+            logger.error(f"Error running Bandit: {str(e)}")
+            return []
+
+    async def run_gitleaks(self) -> List[Dict[str, Any]]:
+        """
+        Runs Gitleaks to find hardcoded secrets in the repository history.
+        """
+        try:
+            # Look for gitleaks in venv bin
+            gitleaks_path = Path(sys.executable).parent / "gitleaks"
+            if not gitleaks_path.exists():
+                logger.warning("Gitleaks is not installed in the environment.")
+                return []
+            
+            process = await asyncio.create_subprocess_exec(
+                str(gitleaks_path), "detect", "--source", ".", "--report-format", "json", "--report-path", "gitleaks_report.json", "--no-git",
+                cwd=str(self.repo_path),
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
+            )
+            await process.communicate()
+            
+            report_file = self.repo_path / "gitleaks_report.json"
+            if not report_file.exists():
+                return []
+                
+            with open(report_file, "r") as f:
+                results = json.load(f)
+                
+            findings = []
+            for leak in results:
+                findings.append({
+                    "tool": "gitleaks",
+                    "rule_id": leak.get("RuleID", "secret"),
+                    "file_path": leak.get("File", "unknown"),
+                    "line_start": leak.get("StartLine"),
+                    "line_end": leak.get("EndLine"),
+                    "severity": "CRITICAL",  # Secrets are usually critical
+                    "message": f"Hardcoded secret found: {leak.get('Description')}",
+                    "snippet": f"Secret: {leak.get('Secret')}"
+                })
+                
+            # Cleanup
+            report_file.unlink(missing_ok=True)
+            return findings
+        except Exception as e:
+            logger.error(f"Error running Gitleaks: {str(e)}")
+            return []
+
     async def run_all(self) -> List[Dict[str, Any]]:
         """
-        Runs all configured static scanners and aggregates results.
+        Runs configured static scanners based on scan_type and aggregates results.
         """
         all_findings = []
         semgrep_results = await self.run_semgrep()
@@ -198,5 +316,22 @@ class StaticScanner:
         
         trivy_results = await self.run_trivy()
         all_findings.extend(trivy_results)
+        
+        # Deep scan adds Bandit and Gitleaks
+        if self.scan_type == "deep":
+            logger.info("Deep scan requested: running Bandit and Gitleaks...")
+            
+            if "python" in [s.lower() for s in self.stack]:
+                bandit_results = await self.run_bandit()
+                all_findings.extend(bandit_results)
+                
+            gitleaks_results = await self.run_gitleaks()
+            all_findings.extend(gitleaks_results)
+            
+        # Sanitize all string values to remove null bytes (\x00) which PostgreSQL cannot handle
+        for finding in all_findings:
+            for k, v in finding.items():
+                if isinstance(v, str):
+                    finding[k] = v.replace('\x00', '')
         
         return all_findings
