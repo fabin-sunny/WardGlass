@@ -2,7 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
-import { Loader2, ShieldCheck, ShieldAlert, Bug, Code, AlertTriangle, CheckCircle, FileText, LayoutDashboard, FolderGit2, History, Users, Settings, Plus, LogOut } from "lucide-react";
+import Link from "next/link";
+import { Loader2, ShieldCheck, ShieldAlert, Bug, Code, AlertTriangle, CheckCircle, FileText, LayoutDashboard, FolderGit2, History, Users, Settings, Plus, LogOut, ArrowLeft } from "lucide-react";
 import React, { useState } from "react";
 import { useSession, signIn, signOut } from "next-auth/react";
 import { ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, AreaChart, Area } from "recharts";
@@ -155,10 +156,19 @@ export default function ScanPage() {
     return (
       <div className="flex h-screen bg-background text-foreground font-sans overflow-hidden">
         <Sidebar />
-        <div className="flex-1 flex flex-col items-center justify-center">
-          <ShieldAlert className="w-12 h-12 text-red-500 mb-6" />
-          <h2 className="text-2xl font-bold text-red-400 mb-2">Scan Failed</h2>
-          <p className="text-zinc-400 max-w-md text-center">{scan.error || "An unknown error occurred during the scan."}</p>
+        <div className="flex-1 flex flex-col items-center justify-center p-4">
+          <ShieldAlert className="w-16 h-16 text-red-500 mb-6" />
+          <h2 className="text-2xl font-bold text-red-400 mb-4">Scan Failed</h2>
+          <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-6 max-w-2xl w-full text-center mb-8">
+            <p className="text-red-300 font-mono text-sm break-words whitespace-pre-wrap">{scan.error || "An unknown error occurred during the scan."}</p>
+          </div>
+          <Link 
+            href="/"
+            className="flex items-center gap-2 px-6 py-3 bg-primary text-background font-medium rounded-md hover:bg-primary/90 transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Return to Dashboard
+          </Link>
         </div>
       </div>
     );

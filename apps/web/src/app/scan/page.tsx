@@ -32,11 +32,11 @@ export default function DashboardPage() {
       const headers: Record<string, string> = {
         "Content-Type": "application/json"
       };
-      
+
       if (session && (session as any).accessToken) {
         headers["X-GitHub-Token"] = String((session as any).accessToken);
       }
-      
+
       if (session?.user && (session.user as any).github_id) {
         headers["X-Github-Id"] = String((session.user as any).github_id);
       }
@@ -69,9 +69,9 @@ export default function DashboardPage() {
   return (
     <DashboardLayout>
       <div className="max-w-[1100px] mx-auto pt-24 pb-12 px-4">
-        
+
         {/* Welcome Banner */}
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[rgba(16,185,129,0.15)] to-transparent border border-[var(--color-glass-border)] p-8 md:p-12 mb-10 shadow-xl"
@@ -79,7 +79,7 @@ export default function DashboardPage() {
           <div className="absolute top-[-50%] right-[-10%] w-64 h-64 bg-primary/20 blur-[80px] rounded-full pointer-events-none"></div>
           <div className="relative z-10">
             <h1 className="text-3xl md:text-5xl font-bold tracking-tight text-white mb-4">
-              Welcome back, <span className="text-primary">{firstName}</span>.
+              Welcome, <span className="text-primary">{firstName}</span>.
             </h1>
             <p className="text-zinc-400 text-lg max-w-2xl">
               Your security command center is ready. Initiate a new scan, explore your connected repositories, or review your recent security reports.
@@ -88,9 +88,9 @@ export default function DashboardPage() {
         </motion.div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          
+
           {/* Main Scan Input Card */}
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.1 }}
@@ -105,7 +105,7 @@ export default function DashboardPage() {
                 <p className="text-sm text-zinc-500 mt-1">Paste any public GitHub repository link below to begin.</p>
               </div>
             </div>
-            
+
             <form className="flex flex-col gap-6 flex-1 justify-center" onSubmit={(e) => handleScan(e, "quick")}>
               <div className="w-full">
                 <div className="relative">
@@ -122,7 +122,7 @@ export default function DashboardPage() {
                   />
                 </div>
               </div>
-              
+
               <div className="flex flex-col sm:flex-row gap-4 w-full pt-2">
                 <button
                   type="button"
@@ -154,13 +154,13 @@ export default function DashboardPage() {
 
           {/* Quick Action Cards */}
           <div className="flex flex-col gap-6">
-            
-            <motion.div 
+
+            <motion.div
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.2 }}
             >
-              <Link 
+              <Link
                 href="/repositories"
                 className="block bg-[rgba(255,255,255,0.02)] backdrop-blur-[12px] border border-[var(--color-glass-border)] rounded-2xl p-6 hover:bg-[rgba(255,255,255,0.04)] hover:border-primary/40 transition-all group shadow-xl h-full"
               >
@@ -177,12 +177,12 @@ export default function DashboardPage() {
               </Link>
             </motion.div>
 
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.3 }}
             >
-              <Link 
+              <Link
                 href="/history"
                 className="block bg-[rgba(255,255,255,0.02)] backdrop-blur-[12px] border border-[var(--color-glass-border)] rounded-2xl p-6 hover:bg-[rgba(255,255,255,0.04)] hover:border-orange-500/40 transition-all group shadow-xl h-full"
               >

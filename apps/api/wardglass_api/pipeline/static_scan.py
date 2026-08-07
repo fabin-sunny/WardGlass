@@ -211,55 +211,6 @@ class StaticScanner:
             logger.error(f"Error running Trivy: {str(e)}")
             return []
 
-    async def run_bandit(self) -> List[Dict[str, Any]]:
-        """
-        Runs Bandit to find Python-specific security issues (SAST).
-        """
-        try:
-            bandit_path = Path(sys.executable).parent / "bandit"
-            if not bandit_path.exists():
-                logger.warning("Bandit is not installed in the environment.")
-                return []
-                
-            process = await asyncio.create_subprocess_exec(
-                str(bandit_path), "-r", ".", "-f", "json", "-lll", "-iii", "-q", "-x", "venv,.venv,node_modules,tests,env,.env",
-                cwd=str(self.repo_path),
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE
-            )
-            stdout, stderr = await process.communicate()
-            
-            # Bandit returns 1 if issues are found, 0 if clean, 2 on error
-            if not stdout:
-                return []
-                
-            try:
-                results = json.loads(stdout.decode())
-            except json.JSONDecodeError:
-                return []
-                
-            findings = []
-            for issue in results.get("results", []):
-                file_path = issue.get("filename", "")
-                # Clean up absolute paths
-                if str(self.repo_path) in file_path:
-                    file_path = file_path.replace(str(self.repo_path) + "/", "")
-                    
-                findings.append({
-                    "tool": "bandit",
-                    "rule_id": issue.get("test_id", "bandit-rule"),
-                    "file_path": file_path,
-                    "line_start": issue.get("line_number"),
-                    "line_end": issue.get("line_number"),
-                    "severity": issue.get("issue_severity", "MEDIUM"),
-                    "message": issue.get("issue_text", ""),
-                    "snippet": issue.get("code", "")
-                })
-            return findings
-        except Exception as e:
-            logger.error(f"Error running Bandit: {str(e)}")
-            return []
-
     async def run_gitleaks(self) -> List[Dict[str, Any]]:
         """
         Runs Gitleaks to find hardcoded secrets in the repository history.
@@ -317,14 +268,11 @@ class StaticScanner:
         trivy_results = await self.run_trivy()
         all_findings.extend(trivy_results)
         
-        # Deep scan adds Bandit and Gitleaks
+        # Deep scan adds Gitleaks
         if self.scan_type == "deep":
-            logger.info("Deep scan requested: running Bandit and Gitleaks...")
+            logger.info("Deep scan requested: running Gitleaks...")
             
-            if "python" in [s.lower() for s in self.stack]:
-                bandit_results = await self.run_bandit()
-                all_findings.extend(bandit_results)
-                
+
             gitleaks_results = await self.run_gitleaks()
             all_findings.extend(gitleaks_results)
             

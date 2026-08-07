@@ -62,21 +62,4 @@ class Finding(Base):
     context: Mapped[Optional[str]] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-class Report(Base):
-    __tablename__ = "reports"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
-    scan_id: Mapped[str] = mapped_column(ForeignKey("scans.id"), unique=True)
-    is_public: Mapped[bool] = mapped_column(Boolean, default=False)
-    share_token: Mapped[Optional[str]] = mapped_column(String, unique=True, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-
-class ScanHistorySummary(Base):
-    __tablename__ = "scan_history_summary"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    repo_id: Mapped[int] = mapped_column(ForeignKey("repos.id"))
-    scan_id: Mapped[str] = mapped_column(ForeignKey("scans.id"))
-    scan_date: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    overall_score: Mapped[float] = mapped_column(Float)
-    findings_by_category: Mapped[dict] = mapped_column(JSON)

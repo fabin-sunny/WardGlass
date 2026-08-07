@@ -8,7 +8,7 @@ export function DashboardLayout({
   isLoading, 
   loadingText = "Loading..." 
 }: { 
-  children: React.ReactNode, 
+  children?: React.ReactNode, 
   isLoading?: boolean, 
   loadingText?: string 
 }) {

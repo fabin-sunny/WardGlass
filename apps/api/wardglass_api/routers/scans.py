@@ -81,7 +81,7 @@ async def list_scans(x_github_id: Optional[str] = Header(None), session: AsyncSe
         if user:
             query = query.filter(Scan.triggered_by_user_id == user.id)
             
-    result = await session.execute(query.order_by(Scan.id.desc()).limit(50))
+    result = await session.execute(query.order_by(Scan.started_at.desc()).limit(50))
     scans_repos = result.all()
     
     response = []
@@ -170,6 +170,7 @@ async def get_scan(scan_id: str, session: AsyncSession = Depends(get_db)):
         history_result = await session.execute(
             select(Scan)
             .filter(Scan.repo_id == scan.repo_id, Scan.status == "completed")
+            .order_by(Scan.started_at.desc())
         )
         historical_scans = history_result.scalars().all()
         
