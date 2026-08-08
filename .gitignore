@@ -7,3 +7,6 @@ apps/web/.next/
 test_repo/
 *.log
 .DS_Store
+AGENTS.md
+CLAUDE.md
+antigravity-build-prompt.md
